@@ -8,7 +8,11 @@ maxUploadSize = 20
 showErrorDetails = "none"
 
 [theme]
-primaryColor = "#087767"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#EDF5F4"
-textColor = "#183237"
+base = "light"
+primaryColor = "#27548A"
+backgroundColor = "#F5EEDC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#183B4E"
+borderColor = "#C6BDA8"
+showWidgetBorder = true
+font = "sans-serif"

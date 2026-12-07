@@ -10,6 +10,10 @@ import streamlit as st
 from analytics import DIMENSIONS, REQUIRED, Baseline, Levers, filter_orders, load_orders, seek_target, segments
 
 
+CREAM, BLUE, INK, GOLD = "#F5EEDC", "#27548A", "#183B4E", "#DDA853"
+CHART_COLORS = [BLUE, "#996218", INK, "#667B97"]
+
+
 LEVERS = {
     "discount": ("Recover discounts", "Share of the historical discount reclaimed through tighter promotions."),
     "returns": ("Prevent returns", "Share of historical returns prevented, with the same mix as observed returns."),
@@ -113,10 +117,10 @@ def management_insights(orders, baseline, dimensions):
 def historical(orders, baseline, dimensions):
     actual = baseline.scenario()
     kpis = st.columns(4)
-    kpis[0].metric("Gross sales", money(actual.gross), help="Before discounts and refunds.")
-    kpis[1].metric("Realized revenue", money(actual.revenue), help="Booked sales after full return refunds.")
-    kpis[2].metric("Contribution profit", money(actual.profit))
-    kpis[3].metric("Contribution margin", percent(actual.margin))
+    kpis[0].metric("Gross sales", money(actual.gross), help="Before discounts and refunds.", border=True)
+    kpis[1].metric("Realized revenue", money(actual.revenue), help="Booked sales after full return refunds.", border=True)
+    kpis[2].metric("Contribution profit", money(actual.profit), border=True)
+    kpis[3].metric("Contribution margin", percent(actual.margin), border=True)
     ops = st.columns(4)
     ops[0].metric("Order return rate", percent(actual.return_rate))
     ops[1].metric("On-time delivery", percent(orders["On time"].mean()))
@@ -134,9 +138,9 @@ def historical(orders, baseline, dimensions):
             x=["Gross", "Discounts", "Refunds", "Revenue", "Product", "Delivery", "Handling", "Contribution"],
             y=[actual.gross, actual.booked - actual.gross, -actual.refunds, 0,
                -actual.product, -actual.delivery, -actual.handling, 0],
-            decreasing={"marker": {"color": "#D66C57"}},
-            totals={"marker": {"color": "#168877"}},
-            increasing={"marker": {"color": "#4775BA"}},
+            decreasing={"marker": {"color": GOLD}},
+            totals={"marker": {"color": INK}},
+            increasing={"marker": {"color": BLUE}},
         ))
         waterfall.update_layout(height=340, margin=dict(l=0, r=0, t=15, b=0), yaxis_tickprefix="₹")
         st.plotly_chart(waterfall)
@@ -146,7 +150,8 @@ def historical(orders, baseline, dimensions):
         daily = daily.rename(columns={"Revenue": "Realized revenue", "Profit": "Contribution"})
         chart = px.line(daily, x="Order_Date", y=["Realized revenue", "Contribution"],
                         labels={"Order_Date": "Order date", "value": "INR", "variable": ""},
-                        color_discrete_sequence=["#4775BA", "#168877"], markers=len(daily) < 4)
+                        color_discrete_sequence=[BLUE, INK], markers=len(daily) < 4)
+        chart.update_traces(line_dash="dash", selector={"name": "Contribution"})
         chart.update_layout(height=340, margin=dict(l=0, r=0, t=15, b=0), yaxis_tickprefix="₹",
                             legend=dict(orientation="h", yanchor="bottom", y=1))
         st.plotly_chart(chart)
@@ -162,11 +167,12 @@ def historical(orders, baseline, dimensions):
             hover_data={"Revenue": ":,.2f", "Profit": ":,.2f", "Return_rate": ":.1%"},
             labels={"Margin": "Contribution margin", "Effective_discount": "Effective discount",
                     "Return_rate": "Return rate"},
-            color_continuous_scale=["#D7E9E7", "#136C60"],
+            color_continuous_scale=[CREAM, GOLD, BLUE],
         )
+        chart.update_traces(marker_line_color=INK, marker_line_width=1)
         chart.update_layout(height=360, margin=dict(l=0, r=0, t=15, b=0),
                             xaxis_tickformat=".0%", yaxis_tickformat=".0%")
-        chart.add_hline(y=0, line_dash="dot", line_color="#839399")
+        chart.add_hline(y=0, line_dash="dot", line_color=INK)
         if report["Margin"].notna().any():
             st.plotly_chart(chart)
         st.caption("Each bubble is a segment; size represents order count. Chart shows up to 40 highest-revenue segments "
@@ -212,7 +218,8 @@ def scenarios(baseline):
             values[key] = setting
             result = baseline.scenario(Levers(**values))
             points.append({"Intervention": label, "Setting": setting, "Contribution": result.profit})
-    chart = px.line(pd.DataFrame(points), x="Setting", y="Contribution", color="Intervention")
+    chart = px.line(pd.DataFrame(points), x="Setting", y="Contribution", color="Intervention",
+                    line_dash="Intervention", color_discrete_sequence=CHART_COLORS)
     chart.update_layout(height=330, xaxis_tickformat=".0%", yaxis_tickprefix="₹", margin=dict(t=15),
                         legend=dict(orientation="h"))
     st.plotly_chart(chart)
