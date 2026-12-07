@@ -12,6 +12,35 @@ from analytics import DIMENSIONS, REQUIRED, Baseline, Levers, filter_orders, loa
 
 CREAM, BLUE, INK, GOLD = "#F5EEDC", "#27548A", "#183B4E", "#DDA853"
 CHART_COLORS = [BLUE, "#996218", INK, "#667B97"]
+KPI_STYLES = """
+<style>
+.st-key-kpi_gross { --card-fill: #EEF4FB; --card-accent: #27548A; }
+.st-key-kpi_revenue { --card-fill: #F5F1E7; --card-accent: #927447; }
+.st-key-kpi_profit { --card-fill: #FBF0D9; --card-accent: #DDA853; }
+.st-key-kpi_margin { --card-fill: #E7EFF0; --card-accent: #183B4E; }
+.st-key-kpi_return_rate { --card-fill: #FCF5E7; --card-accent: #DDA853; }
+.st-key-kpi_delivery { --card-fill: #ECF1F8; --card-accent: #27548A; }
+.st-key-kpi_rating { --card-fill: #EDF3F3; --card-accent: #183B4E; }
+.st-key-kpi_orders { --card-fill: #FAF7EF; --card-accent: #927447; }
+.st-key-kpi_scenario { --card-fill: #FBF0D9; --card-accent: #DDA853; }
+[class*="st-key-kpi_"] [data-testid="stMetric"] {
+    background: var(--card-fill);
+    border: 1px solid #C6BDA8;
+    border-inline-start: 4px solid var(--card-accent);
+    border-radius: 0.65rem;
+    padding: 0.8rem 1rem;
+}
+[class*="st-key-kpi_"] [data-testid="stMetricValue"] {
+    font-size: clamp(1.15rem, 2.05vw, 1.8rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+</style>
+"""
+
+
+def metric_card(parent, key, label, value, **kwargs):
+    parent.container(key=f"kpi_{key}").metric(label, value, border=True, **kwargs)
 
 
 LEVERS = {
@@ -117,21 +146,21 @@ def management_insights(orders, baseline, dimensions):
 def historical(orders, baseline, dimensions):
     actual = baseline.scenario()
     kpis = st.columns(4)
-    kpis[0].metric("Gross sales", money(actual.gross), help="Before discounts and refunds.", border=True)
-    kpis[1].metric("Realized revenue", money(actual.revenue), help="Booked sales after full return refunds.", border=True)
-    kpis[2].metric("Contribution profit", money(actual.profit), border=True)
-    kpis[3].metric("Contribution margin", percent(actual.margin), border=True)
+    metric_card(kpis[0], "gross", "Gross sales", money(actual.gross), help="Before discounts and refunds.")
+    metric_card(kpis[1], "revenue", "Realized revenue", money(actual.revenue), help="Booked sales after full return refunds.")
+    metric_card(kpis[2], "profit", "Contribution profit", money(actual.profit))
+    metric_card(kpis[3], "margin", "Contribution margin", percent(actual.margin))
     ops = st.columns(4)
-    ops[0].metric("Order return rate", percent(actual.return_rate))
-    ops[1].metric("On-time delivery", percent(orders["On time"].mean()))
+    metric_card(ops[0], "return_rate", "Order return rate", percent(actual.return_rate))
+    metric_card(ops[1], "delivery", "On-time delivery", percent(orders["On time"].mean()))
     rating = orders["Rating"].mean()
-    ops[2].metric("Average rating", "—" if pd.isna(rating) else f"{rating:.2f} / 5")
-    ops[3].metric("Orders", f"{len(orders):,}")
+    metric_card(ops[2], "rating", "Average rating", "—" if pd.isna(rating) else f"{rating:.2f} / 5")
+    metric_card(ops[3], "orders", "Orders", f"{len(orders):,}")
     st.caption(f"Rating coverage: {orders['Rating'].count():,} orders · "
                f"delivery timing coverage: {orders['On time'].count():,} orders.")
 
     chart_a, chart_b = st.columns(2)
-    with chart_a:
+    with chart_a, st.container(border=True):
         st.markdown("#### Sales to contribution")
         waterfall = go.Figure(go.Waterfall(
             measure=["absolute", "relative", "relative", "total", "relative", "relative", "relative", "total"],
@@ -144,7 +173,7 @@ def historical(orders, baseline, dimensions):
         ))
         waterfall.update_layout(height=340, margin=dict(l=0, r=0, t=15, b=0), yaxis_tickprefix="₹")
         st.plotly_chart(waterfall)
-    with chart_b:
+    with chart_b, st.container(border=True):
         st.markdown("#### Daily revenue and contribution")
         daily = orders.groupby("Order_Date", as_index=False)[["Revenue", "Profit"]].sum()
         daily = daily.rename(columns={"Revenue": "Realized revenue", "Profit": "Contribution"})
@@ -174,7 +203,7 @@ def historical(orders, baseline, dimensions):
                             xaxis_tickformat=".0%", yaxis_tickformat=".0%")
         chart.add_hline(y=0, line_dash="dot", line_color=INK)
         if report["Margin"].notna().any():
-            st.plotly_chart(chart)
+            st.container(border=True).plotly_chart(chart)
         st.caption("Each bubble is a segment; size represents order count. Chart shows up to 40 highest-revenue segments "
                    "with defined margin. Associations are descriptive and can reflect differences in mix.")
         table = report.rename(columns={dimension: DIMENSIONS[dimension], "Return_rate": "Return rate",
@@ -205,8 +234,8 @@ def scenarios(baseline):
     actual = baseline.scenario()
     selected = controls("scenario", (0, 0, 0, 0))
     hypothetical = baseline.scenario(selected)
-    st.metric("Hypothetical contribution profit", money(hypothetical.profit),
-              money(hypothetical.profit - actual.profit))
+    metric_card(st, "scenario", "Hypothetical contribution profit", money(hypothetical.profit),
+                delta=money(hypothetical.profit - actual.profit))
     compare(actual, hypothetical)
     st.markdown("#### Sensitivity at the selected assumptions")
     st.caption("One lever varies at a time; the others stay at their selected values. "
@@ -222,7 +251,7 @@ def scenarios(baseline):
                     line_dash="Intervention", color_discrete_sequence=CHART_COLORS)
     chart.update_layout(height=330, xaxis_tickformat=".0%", yaxis_tickprefix="₹", margin=dict(t=15),
                         legend=dict(orientation="h"))
-    st.plotly_chart(chart)
+    st.container(border=True).plotly_chart(chart)
 
 
 def goal_seeking(baseline):
@@ -292,6 +321,7 @@ def methodology(notes):
 
 def main():
     st.set_page_config(page_title="Contribution Monitor", page_icon="📊", layout="wide")
+    st.html(KPI_STYLES)
     st.title("Contribution Monitor")
     st.caption("Sales, profitability and operational decisions")
     upload = st.file_uploader("Upload an order CSV", type=["csv"], key="order_upload",
